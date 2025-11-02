@@ -17,7 +17,7 @@ echo ""
 
 # Test 1: Check if server is running
 echo "1️⃣  Checking server health..."
-if curl -s -f "$BASE_URL/netlens" > /dev/null; then
+if curl -s -f "$BASE_URL/" > /dev/null; then
     echo "✅ Server is running"
 else
     echo "❌ Server is not responding. Run 'npm run dev' first."
@@ -58,16 +58,16 @@ if echo "$RUNS" | grep -q "$RUN_ID"; then
     echo "$RUNS" | head -n 20
     echo "..."
     echo ""
-    echo "🌐 View full results at: $BASE_URL/netlens"
+    echo "🌐 View full results at: $BASE_URL/"
 else
     echo "⚠️  Diagnostic not found yet. It may still be processing."
-    echo "   Check: $BASE_URL/netlens"
+    echo "   Check: $BASE_URL/"
 fi
 
 echo ""
 echo "✨ Test complete!"
 echo ""
 echo "Next steps:"
-echo "  • Open $BASE_URL/netlens in your browser"
+echo "  • Open $BASE_URL/ in your browser"
 echo "  • Try more domains: ./test-netlens.sh cloudflare.com"
 echo "  • Deploy to production: npx wrangler deploy"

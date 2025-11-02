@@ -1,47 +1,629 @@
 <!doctype html>
 <html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta
-      name="description"
-      content="AI-powered chat agent built with Cloudflare Agents"
-    />
-    <meta name="theme-color" content="#000000" />
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="NetLens is an AI-powered network diagnostic tool built on Cloudflare Workers, Durable Objects, and Workflows." />
+  <title>NetLens - AI Network Diagnostic Tool</title>
+  <link rel="icon" href="/favicon.ico" />
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
 
-    <title>AI Chat Agent</title>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen', 'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue', sans-serif;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      min-height: 100vh;
+      padding: 20px;
+    }
 
-    <script>
-      document.documentElement.classList.toggle(
-        "dark",
-        localStorage.theme === "dark" ||
-          (!("theme" in localStorage) &&
-            window.matchMedia("(prefers-color-scheme: dark)").matches)
-      );
-    </script>
+    .container {
+      max-width: 900px;
+      margin: 0 auto;
+    }
 
-    <!-- Favicon support -->
-    <link rel="icon" href="/favicon.ico" />
+    header {
+      text-align: center;
+      color: white;
+      margin-bottom: 40px;
+    }
 
-    <!-- Preload fonts if any -->
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    h1 {
+      font-size: 3em;
+      margin-bottom: 10px;
+      text-shadow: 2px 2px 4px rgba(0,0,0,0.2);
+    }
 
-    <!-- Prevent flash of unstyled content -->
-    <style>
-      html {
-        background: var(--background);
+    .tagline {
+      font-size: 1.2em;
+      opacity: 0.9;
+    }
+
+    .diagnostic-card {
+      background: white;
+      border-radius: 16px;
+      padding: 30px;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+      margin-bottom: 30px;
+    }
+
+    .input-group {
+      display: flex;
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+
+    input[type="text"] {
+      flex: 1;
+      padding: 16px 20px;
+      font-size: 16px;
+      border: 2px solid #e5e7eb;
+      border-radius: 12px;
+      transition: all 0.3s;
+    }
+
+    input[type="text"]:focus {
+      outline: none;
+      border-color: #667eea;
+      box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+    }
+
+    button {
+      padding: 16px 32px;
+      font-size: 16px;
+      font-weight: 600;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: white;
+      border: none;
+      border-radius: 12px;
+      cursor: pointer;
+      transition: transform 0.2s, box-shadow 0.2s;
+    }
+
+    button:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 8px 20px rgba(102, 126, 234, 0.4);
+    }
+
+    button:active {
+      transform: translateY(0);
+    }
+
+    button:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    .status {
+      padding: 12px;
+      border-radius: 8px;
+      margin-bottom: 20px;
+      display: none;
+    }
+
+    .status.show {
+      display: block;
+    }
+
+    .status.info {
+      background: #dbeafe;
+      color: #1e40af;
+      border-left: 4px solid #3b82f6;
+    }
+
+    .status.success {
+      background: #dcfce7;
+      color: #166534;
+      border-left: 4px solid #22c55e;
+    }
+
+    .status.error {
+      background: #fee2e2;
+      color: #991b1b;
+      border-left: 4px solid #ef4444;
+    }
+
+    .results {
+      margin-top: 30px;
+    }
+
+    .result-item {
+      background: #f9fafb;
+      border: 1px solid #e5e7eb;
+      border-radius: 12px;
+      padding: 20px;
+      margin-bottom: 20px;
+      animation: slideIn 0.3s ease-out;
+    }
+
+    @keyframes slideIn {
+      from {
+        opacity: 0;
+        transform: translateY(-10px);
       }
-      @media (prefers-color-scheme: dark) {
-        html {
-          background: var(--background);
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    .result-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 15px;
+      padding-bottom: 15px;
+      border-bottom: 2px solid #e5e7eb;
+    }
+
+    .result-target {
+      font-size: 1.3em;
+      font-weight: 700;
+      color: #1f2937;
+    }
+
+    .result-time {
+      color: #6b7280;
+      font-size: 0.9em;
+    }
+
+    .result-section {
+      margin-bottom: 20px;
+    }
+
+    .kv-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 12px;
+    }
+
+    .kv-card {
+      background: white;
+      border: 1px solid #e5e7eb;
+      border-radius: 10px;
+      padding: 14px 16px;
+      box-shadow: 0 4px 10px rgba(15, 23, 42, 0.04);
+    }
+
+    .kv-card dl {
+      margin: 0;
+      display: grid;
+      grid-template-columns: auto 1fr;
+      gap: 4px 10px;
+    }
+
+    .kv-card dt {
+      font-weight: 600;
+      color: #4b5563;
+      text-transform: capitalize;
+    }
+
+    .kv-card dd {
+      margin: 0;
+      color: #1f2937;
+      font-family: 'Menlo', 'Courier New', monospace;
+      font-size: 0.9em;
+      word-break: break-word;
+    }
+
+    .section-title {
+      font-weight: 600;
+      color: #374151;
+      margin-bottom: 8px;
+      font-size: 1.1em;
+    }
+
+    .code-block {
+      background: #1f2937;
+      color: #f9fafb;
+      padding: 15px;
+      border-radius: 8px;
+      overflow-x: auto;
+      font-family: 'Courier New', monospace;
+      font-size: 0.9em;
+      line-height: 1.5;
+    }
+
+    .ai-summary {
+      background: linear-gradient(135deg, #fef3c7 0%, #fde68a 100%);
+      border-left: 4px solid #f59e0b;
+      padding: 20px;
+      border-radius: 8px;
+      color: #92400e;
+      line-height: 1.7;
+    }
+
+    .ai-summary strong {
+      display: block;
+      margin-bottom: 10px;
+      color: #78350f;
+      font-size: 1.1em;
+    }
+
+    .spinner {
+      border: 3px solid #f3f4f6;
+      border-top: 3px solid #667eea;
+      border-radius: 50%;
+      width: 30px;
+      height: 30px;
+      animation: spin 1s linear infinite;
+      display: inline-block;
+      margin-right: 10px;
+      vertical-align: middle;
+    }
+
+    @keyframes spin {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }
+
+    .connection-status {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      padding: 10px 20px;
+      border-radius: 20px;
+      background: white;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+      font-size: 0.9em;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .status-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: #22c55e;
+      animation: pulse 2s infinite;
+    }
+
+    .status-dot.disconnected {
+      background: #ef4444;
+      animation: none;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.5; }
+    }
+
+    .feature-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 15px;
+      margin-top: 20px;
+    }
+
+    .feature-card {
+      background: #f9fafb;
+      padding: 15px;
+      border-radius: 8px;
+      text-align: center;
+    }
+
+    .feature-icon {
+      font-size: 2em;
+      margin-bottom: 8px;
+    }
+
+    .feature-title {
+      font-weight: 600;
+      color: #374151;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>🔍 NetLens</h1>
+      <p class="tagline">AI-Powered Network Diagnostic Tool</p>
+    </header>
+
+    <div class="diagnostic-card">
+      <form id="diagnosticForm">
+        <div class="input-group">
+          <input 
+            type="text" 
+            id="targetInput" 
+            placeholder="Enter domain (e.g., example.com) or URL (e.g., https://example.com)" 
+            required
+          />
+          <button type="submit" id="diagnoseBtn">
+            🚀 Diagnose
+          </button>
+        </div>
+      </form>
+
+      <div id="statusMessage" class="status"></div>
+
+      <div class="feature-grid">
+        <div class="feature-card">
+          <div class="feature-icon">🌐</div>
+          <div class="feature-title">DNS Check</div>
+        </div>
+        <div class="feature-card">
+          <div class="feature-icon">⚡</div>
+          <div class="feature-title">HTTP Latency</div>
+        </div>
+        <div class="feature-card">
+          <div class="feature-icon">🔒</div>
+          <div class="feature-title">TLS/Headers</div>
+        </div>
+        <div class="feature-card">
+          <div class="feature-icon">🤖</div>
+          <div class="feature-title">AI Analysis</div>
+        </div>
+      </div>
+    </div>
+
+    <div id="results" class="results"></div>
+  </div>
+
+  <div class="connection-status">
+    <span class="status-dot" id="wsDot"></span>
+    <span id="wsStatus">Connecting...</span>
+  </div>
+
+  <script>
+    let ws = null;
+    let isConnected = false;
+
+    // Initialize WebSocket connection
+    function connectWebSocket() {
+      const wsProtocol = location.protocol === 'https:' ? 'wss://' : 'ws://';
+      ws = new WebSocket(wsProtocol + location.host + '/ws');
+
+      ws.onopen = () => {
+        isConnected = true;
+        updateConnectionStatus('Connected', true);
+        console.log('WebSocket connected');
+      };
+
+      ws.onmessage = (event) => {
+        try {
+          const msg = JSON.parse(event.data);
+          console.log('WebSocket message:', msg);
+          if (msg.type === 'run_complete') {
+            refreshResults();
+          }
+        } catch (e) {
+          console.error('Failed to parse WebSocket message:', e);
         }
+      };
+
+      ws.onerror = (error) => {
+        console.error('WebSocket error:', error);
+        updateConnectionStatus('Error', false);
+      };
+
+      ws.onclose = () => {
+        isConnected = false;
+        updateConnectionStatus('Disconnected', false);
+        console.log('WebSocket disconnected, reconnecting in 3s...');
+        setTimeout(connectWebSocket, 3000);
+      };
+    }
+
+    function updateConnectionStatus(status, connected) {
+      const statusEl = document.getElementById('wsStatus');
+      const dotEl = document.getElementById('wsDot');
+      statusEl.textContent = status;
+      if (connected) {
+        dotEl.classList.remove('disconnected');
+      } else {
+        dotEl.classList.add('disconnected');
       }
-    </style>
-  </head>
-  <body>
-    <noscript>You need to enable JavaScript to run this app.</noscript>
-    <div id="app"></div>
-    <script type="module" src="/src/client.tsx"></script>
-  </body>
+    }
+
+    // Show status message
+    function showStatus(message, type = 'info') {
+      const statusEl = document.getElementById('statusMessage');
+      statusEl.textContent = message;
+      statusEl.className = `status ${type} show`;
+    }
+
+    function hideStatus() {
+      const statusEl = document.getElementById('statusMessage');
+      statusEl.classList.remove('show');
+    }
+
+    // Format date
+    function formatDate(isoString) {
+      const date = new Date(isoString);
+      return date.toLocaleString();
+    }
+
+    // Refresh results from API
+    async function refreshResults() {
+      try {
+        const response = await fetch('/api/runs');
+        const runs = await response.json();
+        displayResults(runs);
+      } catch (error) {
+        console.error('Failed to fetch runs:', error);
+        showStatus('Failed to fetch results', 'error');
+      }
+    }
+
+    // Display results
+    function displayResults(runs) {
+      const resultsEl = document.getElementById('results');
+      
+      if (!runs || runs.length === 0) {
+        resultsEl.innerHTML = '<div class="diagnostic-card"><p style="text-align: center; color: #6b7280;">No diagnostics run yet. Enter a domain above to get started!</p></div>';
+        return;
+      }
+
+      resultsEl.innerHTML = runs.map(run => {
+        if (!run.result) {
+          return `
+            <div class="result-item">
+              <div class="result-header">
+                <div class="result-target">${escapeHtml(run.target)}</div>
+                <div class="result-time">${formatDate(run.startedAt)}</div>
+              </div>
+              <div class="status info show">
+                <span class="spinner"></span>
+                Running diagnostics...
+              </div>
+            </div>
+          `;
+        }
+
+        const { result, summary } = run;
+        return `
+          <div class="result-item">
+            <div class="result-header">
+              <div class="result-target">${escapeHtml(result.target)}</div>
+              <div class="result-time">${formatDate(run.startedAt)}</div>
+            </div>
+
+            ${summary ? `
+              <div class="ai-summary">
+                <strong>🤖 AI Analysis</strong>
+                ${escapeHtml(summary).replace(/\n/g, "<br />")}
+              </div>
+            ` : ''}
+
+            <div class="result-section">
+              <div class="section-title">📊 DNS Resolution</div>
+              ${formatDiagnosticSection(result.dns)}
+            </div>
+
+            <div class="result-section">
+              <div class="section-title">⚡ HTTP Performance</div>
+              ${formatDiagnosticSection(result.http)}
+            </div>
+
+            <div class="result-section">
+              <div class="section-title">🔍 Headers Analysis</div>
+              ${formatDiagnosticSection(result.headers)}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // Escape HTML to prevent XSS
+    function escapeHtml(text) {
+      const div = document.createElement('div');
+      div.textContent = text;
+      return div.innerHTML;
+    }
+
+    function formatValue(value) {
+      if (value === null || value === undefined) {
+        return '<span style="color:#9ca3af;">–</span>';
+      }
+      if (Array.isArray(value)) {
+        if (value.length === 0) {
+          return '[]';
+        }
+        return `<ul style="padding-left:18px;margin:4px 0 0;">${value
+          .map((item) => `<li>${formatValue(item)}</li>`)
+          .join("")}</ul>`;
+      }
+      if (typeof value === 'object') {
+        return `<div class="code-block" style="margin-top:6px;">${escapeHtml(JSON.stringify(value, null, 2))}</div>`;
+      }
+      if (typeof value === 'boolean') {
+        return `<span style="color:${value ? '#15803d' : '#991b1b'};">${value}</span>`;
+      }
+      if (typeof value === 'number') {
+        return value.toLocaleString();
+      }
+      return escapeHtml(String(value));
+    }
+
+    function formatDiagnosticSection(data) {
+      if (!data || Object.keys(data).length === 0) {
+        return '<div class="kv-card"><p style="color:#9ca3af;">No data available.</p></div>';
+      }
+
+      return `
+        <div class="kv-grid">
+          ${Object.entries(data)
+            .map(([key, value]) => {
+              return `
+                <div class="kv-card">
+                  <dl>
+                    <dt>${escapeHtml(key)}</dt>
+                    <dd>${formatValue(value)}</dd>
+                  </dl>
+                </div>
+              `;
+            })
+            .join('')}
+        </div>
+      `;
+    }
+
+    // Handle form submission
+    document.getElementById('diagnosticForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      
+      const target = document.getElementById('targetInput').value.trim();
+      const diagnoseBtn = document.getElementById('diagnoseBtn');
+      
+      if (!target) {
+        showStatus('Please enter a domain or URL', 'error');
+        return;
+      }
+
+      try {
+        diagnoseBtn.disabled = true;
+        diagnoseBtn.innerHTML = '<span class="spinner"></span> Running...';
+        showStatus(`Starting diagnostics for ${target}...`, 'info');
+
+        const response = await fetch('/api/diagnose', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({ target })
+        });
+
+        if (!response.ok) {
+          throw new Error(`HTTP error! status: ${response.status}`);
+        }
+
+        const result = await response.json();
+        console.log('Diagnostic started:', result);
+        
+        showStatus(`Diagnostic started! Run ID: ${result.runId}`, 'success');
+        
+        // Clear input
+        document.getElementById('targetInput').value = '';
+        
+        // Refresh results immediately to show "Running" state
+        setTimeout(refreshResults, 500);
+        
+        // Poll for results (in case WebSocket is not connected)
+        const pollInterval = setInterval(() => {
+          refreshResults();
+        }, 2000);
+        
+        // Stop polling after 30 seconds
+        setTimeout(() => clearInterval(pollInterval), 30000);
+
+      } catch (error) {
+        console.error('Diagnostic failed:', error);
+        showStatus(`Failed to start diagnostic: ${error.message}`, 'error');
+      } finally {
+        diagnoseBtn.disabled = false;
+        diagnoseBtn.innerHTML = '🚀 Diagnose';
+      }
+    });
+
+    // Initialize on page load
+    connectWebSocket();
+    refreshResults();
+  </script>
+</body>
 </html>
