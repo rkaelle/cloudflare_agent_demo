@@ -1,0 +1,350 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NetLens - AI Network Diagnostic</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+    
+    body {
+      font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      max-width: 900px;
+      margin: 0 auto;
+      padding: 40px 20px;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      min-height: 100vh;
+    }
+    
+    .container {
+      background: white;
+      border-radius: 16px;
+      padding: 32px;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+    }
+    
+    h1 {
+      color: #1a202c;
+      margin-bottom: 8px;
+      font-size: 2rem;
+      font-weight: 700;
+    }
+    
+    .subtitle {
+      color: #718096;
+      margin-bottom: 32px;
+      font-size: 1.125rem;
+    }
+    
+    form {
+      display: flex;
+      gap: 12px;
+      margin-bottom: 32px;
+    }
+    
+    #target {
+      flex: 1;
+      padding: 12px 16px;
+      border: 2px solid #e2e8f0;
+      border-radius: 8px;
+      font-size: 16px;
+      transition: border-color 0.2s;
+    }
+    
+    #target:focus {
+      outline: none;
+      border-color: #667eea;
+    }
+    
+    button {
+      padding: 12px 24px;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: white;
+      border: none;
+      border-radius: 8px;
+      font-size: 16px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.2s, box-shadow 0.2s;
+    }
+    
+    button:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
+    }
+    
+    button:active {
+      transform: translateY(0);
+    }
+    
+    #log {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    
+    .bubble {
+      padding: 16px 20px;
+      border-radius: 12px;
+      background: #f7fafc;
+      border-left: 4px solid #667eea;
+      animation: slideIn 0.3s ease-out;
+    }
+    
+    @keyframes slideIn {
+      from {
+        opacity: 0;
+        transform: translateY(-10px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+    
+    .bubble.info {
+      background: #ebf4ff;
+      border-left-color: #4299e1;
+    }
+    
+    .bubble.success {
+      background: #f0fff4;
+      border-left-color: #48bb78;
+    }
+    
+    .bubble b {
+      color: #2d3748;
+      font-size: 1.125rem;
+      display: block;
+      margin-bottom: 8px;
+    }
+    
+    .mono {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      white-space: pre-wrap;
+      background: #2d3748;
+      color: #e2e8f0;
+      padding: 16px;
+      border-radius: 8px;
+      font-size: 0.875rem;
+      line-height: 1.5;
+      overflow-x: auto;
+      margin: 12px 0;
+    }
+    
+    .summary-section {
+      margin-top: 12px;
+      padding: 12px;
+      background: white;
+      border-radius: 8px;
+      line-height: 1.6;
+      color: #2d3748;
+    }
+    
+    .status-indicator {
+      display: inline-block;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      margin-right: 8px;
+      animation: pulse 2s infinite;
+    }
+    
+    .status-indicator.connected {
+      background: #48bb78;
+    }
+    
+    .status-indicator.disconnected {
+      background: #f56565;
+    }
+    
+    @keyframes pulse {
+      0%, 100% {
+        opacity: 1;
+      }
+      50% {
+        opacity: 0.5;
+      }
+    }
+    
+    .status-bar {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      margin-bottom: 16px;
+      font-size: 0.875rem;
+      color: #718096;
+    }
+    
+    .empty-state {
+      text-align: center;
+      padding: 48px 20px;
+      color: #a0aec0;
+    }
+    
+    .empty-state svg {
+      width: 64px;
+      height: 64px;
+      margin-bottom: 16px;
+      opacity: 0.5;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>🔍 NetLens</h1>
+    <p class="subtitle">AI-Powered Network Diagnostic Tool</p>
+    
+    <div class="status-bar">
+      <span class="status-indicator" id="status"></span>
+      <span id="status-text">Connecting...</span>
+    </div>
+    
+    <form id="f">
+      <input 
+        id="target" 
+        placeholder="example.com or https://example.com" 
+        size="40"
+        required
+      />
+      <button type="submit">🚀 Diagnose</button>
+    </form>
+
+    <div id="log">
+      <div class="empty-state">
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+        </svg>
+        <p>No diagnostics yet. Enter a domain above to get started.</p>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const logContainer = document.querySelector('#log');
+    const statusIndicator = document.querySelector('#status');
+    const statusText = document.querySelector('#status-text');
+    
+    const log = (html, type = 'info') => {
+      // Remove empty state if present
+      const emptyState = logContainer.querySelector('.empty-state');
+      if (emptyState) {
+        emptyState.remove();
+      }
+      
+      const d = document.createElement('div');
+      d.className = `bubble ${type}`;
+      d.innerHTML = html;
+      logContainer.prepend(d);
+    };
+
+    // WebSocket connection for live updates
+    let ws;
+    let reconnectAttempts = 0;
+    const maxReconnectAttempts = 5;
+    
+    function connectWebSocket() {
+      const protocol = location.protocol === 'https:' ? 'wss://' : 'ws://';
+      ws = new WebSocket(protocol + location.host + '/ws');
+      
+      ws.onopen = () => {
+        statusIndicator.className = 'status-indicator connected';
+        statusText.textContent = 'Connected';
+        reconnectAttempts = 0;
+        console.log('WebSocket connected');
+      };
+      
+      ws.onmessage = (ev) => {
+        try {
+          const msg = JSON.parse(ev.data);
+          console.log('WebSocket message:', msg);
+          if (msg.type === 'run_complete') {
+            refresh();
+          }
+        } catch (e) {
+          console.error('Failed to parse WebSocket message:', e);
+        }
+      };
+      
+      ws.onerror = (err) => {
+        console.error('WebSocket error:', err);
+      };
+      
+      ws.onclose = () => {
+        statusIndicator.className = 'status-indicator disconnected';
+        statusText.textContent = 'Disconnected';
+        console.log('WebSocket disconnected');
+        
+        // Attempt to reconnect
+        if (reconnectAttempts < maxReconnectAttempts) {
+          reconnectAttempts++;
+          statusText.textContent = `Reconnecting (${reconnectAttempts}/${maxReconnectAttempts})...`;
+          setTimeout(connectWebSocket, 2000 * reconnectAttempts);
+        } else {
+          statusText.textContent = 'Connection failed';
+        }
+      };
+    }
+    
+    connectWebSocket();
+
+    async function refresh() {
+      try {
+        const runs = await fetch('/api/runs').then(r => r.json());
+        const latest = runs[0];
+        if (!latest) return;
+        
+        const { result, summary, target } = latest;
+        if (result) {
+          const resultHtml = `
+            <div>
+              <b>✅ Diagnostic Results for ${result.target}</b>
+              <div class="mono">${JSON.stringify(result, null, 2)}</div>
+              <div><b>🤖 AI Analysis</b></div>
+              <div class="summary-section">${escapeHtml(summary || 'Processing...')}</div>
+            </div>
+          `;
+          log(resultHtml, 'success');
+        }
+      } catch (e) {
+        console.error('Failed to refresh runs:', e);
+      }
+    }
+    
+    function escapeHtml(text) {
+      const div = document.createElement('div');
+      div.textContent = text;
+      return div.innerHTML;
+    }
+
+    document.querySelector('#f').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const target = document.querySelector('#target').value.trim();
+      
+      if (!target) return;
+      
+      try {
+        log(`<div><b>🔄 Starting diagnostics for ${escapeHtml(target)}...</b></div>`, 'info');
+        
+        await fetch('/api/diagnose', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ target })
+        });
+        
+        // Wait a moment then refresh
+        setTimeout(refresh, 2000);
+      } catch (e) {
+        log(`<div><b>❌ Error</b><br>Failed to start diagnostic: ${escapeHtml(e.message)}</div>`, 'error');
+      }
+    });
+
+    // Initial load
+    refresh();
+  </script>
+</body>
+</html>

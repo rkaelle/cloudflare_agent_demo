@@ -16,6 +16,9 @@ import {
 import { openai } from "@ai-sdk/openai";
 import { processToolCalls, cleanupMessages } from "./utils";
 import { tools, executions } from "./tools";
+import { NetDiagAgent } from "./agent/NetDiagAgent";
+import { ProbeWorkflow } from "./workflows/ProbeWorkflow";
+import { getServerByName } from "partyserver";
 // import { env } from "cloudflare:workers";
 
 const model = openai("gpt-4o-2024-11-20");
@@ -112,6 +115,49 @@ export default {
   async fetch(request: Request, env: Env, _ctx: ExecutionContext) {
     const url = new URL(request.url);
 
+    // NetLens: Start a diagnosis: POST /api/diagnose { target }
+    if (url.pathname === "/api/diagnose" && request.method === "POST") {
+      try {
+        const { target } = await request.json<{ target: string }>();
+        const stub = await getServerByName(env.NetDiagAgent, "netlens");
+        const result = await stub.diagnose(target);
+        return Response.json(result);
+      } catch (error: any) {
+        console.error("Diagnose error:", error);
+        return Response.json({ error: error.message || "Failed to start diagnosis" }, { status: 500 });
+      }
+    }
+
+    // NetLens: Live runs list: GET /api/runs
+    if (url.pathname === "/api/runs") {
+      try {
+        const stub = await getServerByName(env.NetDiagAgent, "netlens");
+        const runs = await stub.getRuns(20);
+        return Response.json(runs);
+      } catch (error: any) {
+        console.error("Get runs error:", error);
+        return Response.json({ error: error.message || "Failed to fetch runs" }, { status: 500 });
+      }
+    }
+
+    // NetLens: WebSocket stream for UI
+    if (url.pathname === "/ws") {
+      try {
+        const upgradeHeader = request.headers.get("Upgrade");
+        if (!upgradeHeader || upgradeHeader !== "websocket") {
+          return new Response("Expected WebSocket", { status: 426 });
+        }
+        
+        const stub = await getServerByName(env.NetDiagAgent, "netlens");
+        
+        // Forward the WebSocket upgrade request to the Durable Object
+        return stub.fetch(request);
+      } catch (error: any) {
+        console.error("WebSocket error:", error);
+        return new Response("WebSocket connection failed: " + error.message, { status: 500 });
+      }
+    }
+
     if (url.pathname === "/check-open-ai-key") {
       const hasOpenAIKey = !!process.env.OPENAI_API_KEY;
       return Response.json({
@@ -130,3 +176,5 @@ export default {
     );
   }
 } satisfies ExportedHandler<Env>;
+
+export { NetDiagAgent, ProbeWorkflow };

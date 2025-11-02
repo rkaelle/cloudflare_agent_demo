@@ -1,10 +1,338 @@
-# 🤖 Chat Agent Starter Kit
+# 🔍 NetLens - AI Network Diagnostic Tool
 
 ![npm i agents command](./npm-agents-banner.svg)
 
 <a href="https://deploy.workers.cloudflare.com/?url=https://github.com/cloudflare/agents-starter"><img src="https://deploy.workers.cloudflare.com/button" alt="Deploy to Cloudflare"/></a>
 
-A starter template for building AI-powered chat agents using Cloudflare's Agent platform, powered by [`agents`](https://www.npmjs.com/package/agents). This project provides a foundation for creating interactive chat experiences with AI, complete with a modern UI and tool integration capabilities.
+An AI-powered network diagnostic tool built on Cloudflare's platform. NetLens combines Durable Objects, Workflows, Workers AI, and real-time WebSockets to provide intelligent network analysis with human-readable insights.
+
+## 🌟 Features
+
+### Network Diagnostics
+- 🔍 **DNS Resolution**: DoH (DNS-over-HTTPS) queries via Cloudflare 1.1.1.1
+- 🌐 **HTTP Reachability**: Latency measurement, status codes, and redirect chains  
+- 📊 **Header Analysis**: Cache status, server info, content types, and TLS details
+- 🗺️ **Geo Context**: Edge location (colo) and routing information
+
+### AI-Powered Analysis
+- 🤖 **Llama 3.3 70B**: Fast inference via Workers AI (`@cf/meta/llama-3.3-70b-instruct-fp8-fast`)
+- 📝 **Actionable Insights**: Clear explanations and concrete remediation steps
+- 🎯 **Context-Aware**: Understands common network issues and CF-specific features
+
+### Platform Capabilities  
+- � **Durable State**: Agent-based SQLite storage for diagnostic history
+- 🔄 **Workflows**: Durable multi-step execution with automatic retries
+- ⚡️ **Real-time Updates**: WebSocket streaming with hibernation support
+- 📅 **Scheduled Cleanup**: Automatic state management via cron
+
+## �️ Architecture
+
+```
+┌─────────────┐
+│  Browser    │
+│   (Pages)   │ ◄─── WebSocket ───┐
+└─────────────┘                    │
+      │                            │
+      │ HTTP API                   │
+      ▼                            │
+┌─────────────────────────────────┴─┐
+│  Cloudflare Worker                │
+│  - API Routes (/api/diagnose)     │
+│  - WebSocket Handler (/ws)        │
+└───────────┬───────────────────────┘
+            │
+            ├──► NetDiagAgent (Durable Object)
+            │    - State Management
+            │    - Scheduling (daily cleanup)
+            │    - WebSocket Broadcasting
+            │
+            ├──► ProbeWorkflow (Workflow)
+            │    - DNS Probe (DoH 1.1.1.1)
+            │    - HTTP Probe (latency)
+            │    - Header Probe (cache/TLS)
+            │
+            └──► Workers AI
+                 - Llama 3.3 70B fp8-fast
+                 - Summarize findings
+```
+
+## 🚀 Quick Start
+
+### 1. Prerequisites
+
+- Cloudflare account (free tier works!)
+- Node.js 18+ and npm
+
+### 2. Installation
+
+Already created? Skip to step 3. Otherwise:
+
+```bash
+npm create cloudflare@latest agents-starter -- --template=cloudflare/agents-starter
+cd agents-starter
+npm install
+```
+
+### 3. Local Development
+
+```bash
+# Start the dev server
+npm run dev
+```
+
+Open [http://localhost:8787](http://localhost:8787) to see the NetLens UI.
+
+### 4. Deploy to Production
+
+```bash
+# Deploy to Cloudflare Workers
+npx wrangler deploy
+```
+
+## 🧪 Testing NetLens
+
+1. **Open the UI** at your Worker URL or `localhost:8787`
+2. **Enter a domain** like `example.com` or `https://cloudflare.com`
+3. **Watch live progress** as the WebSocket streams diagnostic updates
+4. **View AI summary** with actionable insights and remediation steps
+5. **Check history** - refresh to see past diagnostics (stored in Durable Objects)
+
+### Example Diagnostics
+
+**Try these targets:**
+- `example.com` - basic DNS + HTTP
+- `cloudflare.com` - see CF-specific headers (cache status, colo)
+- `httpbin.org/status/404` - test error handling
+- `unreachable-domain-12345.com` - DNS failures
+
+## 📁 Project Structure
+
+```
+agents-starter/
+├── src/
+│   ├── agent/
+│   │   └── NetDiagAgent.ts      # Durable Object agent (state + WS)
+│   ├── workflows/
+│   │   └── ProbeWorkflow.ts     # Durable workflow (DNS/HTTP/headers)
+│   ├── server.ts                # Worker entrypoint + API routes
+│   └── ...                      # Chat agent (original starter)
+├── pages/
+│   └── index.html               # NetLens UI (WebSocket client)
+├── wrangler.jsonc               # CF config (bindings, migrations)
+└── package.json
+```
+
+## 🔧 Configuration
+
+### Environment Variables
+
+Create `.dev.vars` for local development:
+
+```env
+OPENAI_API_KEY=sk-...   # (Optional - for chat agent)
+```
+
+### Wrangler Configuration
+
+Key bindings in `wrangler.jsonc`:
+
+```jsonc
+{
+  "name": "netlens",
+  "durable_objects": {
+    "bindings": [
+      { "name": "NetDiagAgent", "class_name": "NetDiagAgent" }
+    ]
+  },
+  "workflows": [
+    { "binding": "PROBE_WORKFLOW", "name": "probe-workflow", "class_name": "ProbeWorkflow" }
+  ],
+  "ai": {
+    "binding": "AI"  // Workers AI for Llama 3.3
+  },
+  "vars": {
+    "NETLENS_TIMEOUT_MS": "8000"
+  }
+}
+```
+
+## 🛠️ API Reference
+
+### Endpoints
+
+#### `POST /api/diagnose`
+Start a new diagnostic run.
+
+**Request:**
+```json
+{ "target": "example.com" }
+```
+
+**Response:**
+```json
+{ "runId": "uuid-here" }
+```
+
+#### `GET /api/runs`
+Fetch diagnostic history (last 20 runs).
+
+**Response:**
+```json
+[
+  {
+    "id": "uuid",
+    "target": "example.com",
+    "startedAt": "2025-11-01T12:00:00Z",
+    "result": { "dns": {...}, "http": {...}, "headers": {...} },
+    "summary": "AI-generated summary..."
+  }
+]
+```
+
+#### `GET /ws` (WebSocket)
+Real-time updates for run completion.
+
+**Message Format:**
+```json
+{ "type": "run_complete", "runId": "uuid" }
+```
+
+## 🧩 Core Components
+
+### NetDiagAgent (Durable Object)
+
+```typescript
+export class NetDiagAgent extends Agent<Env, { runs: RunRow[] }> {
+  async diagnose(target: string) { /* ... */ }
+  async getRuns(limit: number) { /* ... */ }
+  async recordResult(run: ProbeResult) { /* ... */ }
+}
+```
+
+- **State**: SQLite-backed storage for run history
+- **Scheduling**: Daily cleanup at 3am (keeps last 100 runs)
+- **Broadcasting**: WebSocket fan-out on completion
+
+### ProbeWorkflow (Workflow)
+
+```typescript
+export class ProbeWorkflow extends WorkflowEntrypoint<Env, ProbeInput> {
+  async dnsProbe(target: string) { /* DoH via 1.1.1.1 */ }
+  async httpProbe(target: string) { /* GET with timing */ }
+  async headerProbe(target: string) { /* HEAD for metadata */ }
+}
+```
+
+- **Durable**: Automatic retries and state persistence
+- **Steps**: DNS → HTTP → Headers (parallel-ready)
+- **Timeout**: Configurable via `NETLENS_TIMEOUT_MS`
+
+## 🤖 AI Integration
+
+NetLens uses **Workers AI** with Llama 3.3 70B (fp8-fast) for analysis:
+
+```typescript
+const aiResponse = await env.AI.run(
+  "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+  {
+    messages: [
+      { role: "system", content: "You are a networking expert..." },
+      { role: "user", content: JSON.stringify(diagnosticResults) }
+    ]
+  }
+);
+```
+
+**Model Details:**
+- **Speed**: ~8-15 tokens/sec (fp8 quantization)
+- **Context**: 8K tokens
+- **Cost**: ~$0.001 per request (Workers AI pricing)
+
+## 🎯 Use Cases
+
+- **Incident Response**: Quickly diagnose site outages
+- **DNS Debugging**: Verify resolution and TTLs
+- **Cache Validation**: Check `cf-cache-status` headers
+- **Latency Analysis**: Measure edge-to-origin time
+- **TLS/Redirect Issues**: Inspect cert chains and redirects
+
+## 🚀 Extending NetLens
+
+### Add a New Probe
+
+1. Add method to `ProbeWorkflow.ts`:
+```typescript
+async tlsProbe(target: string) {
+  // Implement TLS cert inspection
+}
+```
+
+2. Call in `run()`:
+```typescript
+const tls = await step.do("tls-probe", () => this.tlsProbe(target));
+```
+
+3. Update `ProbeResult` type and AI prompt.
+
+### Custom AI Models
+
+Replace the model in `NetDiagAgent.ts`:
+```typescript
+"@cf/meta/llama-3.3-70b-instruct-fp8-fast"
+// → "@cf/meta/llama-3.1-8b-instruct"
+```
+
+### Add Vectorize (Similarity Search)
+
+Store embeddings of past runs to surface similar incidents:
+
+```typescript
+const embedding = await env.AI.run("@cf/baai/bge-base-en-v1.5", {
+  text: JSON.stringify(result)
+});
+await env.VECTORIZE.insert([{ id: runId, values: embedding }]);
+```
+
+## 📚 Resources
+
+- [Cloudflare Agents SDK](https://developers.cloudflare.com/agents/)
+- [Workflows Documentation](https://developers.cloudflare.com/workflows/)
+- [Workers AI Models](https://developers.cloudflare.com/workers-ai/models/)
+- [Durable Objects Guide](https://developers.cloudflare.com/durable-objects/)
+- [DNS over HTTPS API](https://developers.cloudflare.com/1.1.1.1/encryption/dns-over-https/)
+
+## 🤝 Contributing
+
+PRs welcome! Areas for improvement:
+- Additional probes (traceroute, BGP, DNSSEC)
+- Export/share diagnostics
+- Multi-user support (D1 storage)
+- Alerting/monitoring integrations
+
+## 📄 License
+
+MIT License - see LICENSE file
+
+---
+
+## 🎨 Original Chat Agent
+
+This project started from the [Cloudflare Agents Starter Kit](https://github.com/cloudflare/agents-starter). The original chat agent features are still available:
+
+### Chat Agent Routes
+- `GET /` - Main chat interface (original UI in `public/`)
+- Chat features: tool calling, scheduling, dark mode
+
+### Using Both Features
+- **NetLens**: Navigate to `/` → use NetLens diagnostic UI (pages/index.html)
+- **Chat Agent**: Access via agent namespace routing (see original README below)
+
+---
+
+<details>
+<summary><strong>📖 Original Chat Agent Documentation</strong></summary>
+
+# 🤖 Chat Agent Starter Kit (Original)
 
 ## Features
 
@@ -17,37 +345,6 @@ A starter template for building AI-powered chat agents using Cloudflare's Agent 
 - 🎨 Modern, responsive UI
 
 ## Prerequisites
-
-- Cloudflare account
-- OpenAI API key
-
-## Quick Start
-
-1. Create a new project:
-
-```bash
-npx create-cloudflare@latest --template cloudflare/agents-starter
-```
-
-2. Install dependencies:
-
-```bash
-npm install
-```
-
-3. Set up your environment:
-
-Create a `.dev.vars` file:
-
-```env
-OPENAI_API_KEY=your_openai_api_key
-```
-
-4. Run locally:
-
-```bash
-npm start
-```
 
 5. Deploy:
 

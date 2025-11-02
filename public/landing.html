@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cloudflare Agents Demo</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen', 'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue', sans-serif;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    .container {
+      max-width: 1000px;
+      width: 100%;
+    }
+
+    header {
+      text-align: center;
+      color: white;
+      margin-bottom: 50px;
+    }
+
+    h1 {
+      font-size: 3.5em;
+      margin-bottom: 15px;
+      text-shadow: 2px 2px 4px rgba(0,0,0,0.2);
+    }
+
+    .subtitle {
+      font-size: 1.3em;
+      opacity: 0.95;
+    }
+
+    .apps-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(400px, 1fr));
+      gap: 30px;
+      margin-top: 40px;
+    }
+
+    .app-card {
+      background: white;
+      border-radius: 20px;
+      padding: 40px;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+      transition: transform 0.3s, box-shadow 0.3s;
+      text-decoration: none;
+      color: inherit;
+      display: block;
+    }
+
+    .app-card:hover {
+      transform: translateY(-5px);
+      box-shadow: 0 25px 70px rgba(0,0,0,0.4);
+    }
+
+    .app-icon {
+      font-size: 4em;
+      margin-bottom: 20px;
+    }
+
+    .app-title {
+      font-size: 2em;
+      font-weight: 700;
+      color: #1f2937;
+      margin-bottom: 15px;
+    }
+
+    .app-description {
+      color: #6b7280;
+      font-size: 1.1em;
+      line-height: 1.6;
+      margin-bottom: 25px;
+    }
+
+    .app-features {
+      list-style: none;
+      margin-bottom: 25px;
+    }
+
+    .app-features li {
+      padding: 8px 0;
+      color: #374151;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .app-features li:before {
+      content: "✓";
+      color: #22c55e;
+      font-weight: bold;
+      font-size: 1.2em;
+    }
+
+    .launch-btn {
+      display: inline-block;
+      width: 100%;
+      padding: 16px 32px;
+      font-size: 1.1em;
+      font-weight: 600;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: white;
+      border: none;
+      border-radius: 12px;
+      cursor: pointer;
+      text-align: center;
+      text-decoration: none;
+      transition: transform 0.2s, box-shadow 0.2s;
+    }
+
+    .launch-btn:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 8px 20px rgba(102, 126, 234, 0.4);
+    }
+
+    .tech-stack {
+      text-align: center;
+      color: white;
+      margin-top: 50px;
+      opacity: 0.9;
+    }
+
+    .tech-stack h3 {
+      font-size: 1.2em;
+      margin-bottom: 15px;
+    }
+
+    .tech-badges {
+      display: flex;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    .badge {
+      background: rgba(255, 255, 255, 0.2);
+      padding: 8px 16px;
+      border-radius: 20px;
+      font-size: 0.9em;
+      backdrop-filter: blur(10px);
+    }
+
+    @media (max-width: 768px) {
+      h1 {
+        font-size: 2.5em;
+      }
+
+      .apps-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .app-card {
+        padding: 30px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>🚀 Cloudflare Agents Demo</h1>
+      <p class="subtitle">Powerful AI applications built on Cloudflare's edge platform</p>
+    </header>
+
+    <div class="apps-grid">
+      <div class="app-card">
+        <div class="app-icon">🔍</div>
+        <h2 class="app-title">NetLens</h2>
+        <p class="app-description">
+          AI-powered network diagnostic tool that analyzes domains and provides intelligent insights.
+        </p>
+        <ul class="app-features">
+          <li>DNS resolution via Cloudflare DoH</li>
+          <li>HTTP/HTTPS performance testing</li>
+          <li>Header & cache analysis</li>
+          <li>AI-powered recommendations</li>
+          <li>Real-time WebSocket updates</li>
+        </ul>
+        <a href="/netlens" class="launch-btn">Launch NetLens →</a>
+      </div>
+
+      <div class="app-card">
+        <div class="app-icon">💬</div>
+        <h2 class="app-title">AI Chat Agent</h2>
+        <p class="app-description">
+          Intelligent chat assistant powered by OpenAI GPT-4 with tool calling capabilities.
+        </p>
+        <ul class="app-features">
+          <li>Natural language conversations</li>
+          <li>Tool execution & scheduling</li>
+          <li>Persistent chat history</li>
+          <li>Durable Objects state</li>
+          <li>MCP integration support</li>
+        </ul>
+        <a href="/c/demo" class="launch-btn">Launch Chat Agent →</a>
+      </div>
+    </div>
+
+    <div class="tech-stack">
+      <h3>Built with Cloudflare's Platform</h3>
+      <div class="tech-badges">
+        <span class="badge">Workers AI</span>
+        <span class="badge">Durable Objects</span>
+        <span class="badge">Workflows</span>
+        <span class="badge">Agents SDK</span>
+        <span class="badge">WebSockets</span>
+        <span class="badge">Edge Computing</span>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

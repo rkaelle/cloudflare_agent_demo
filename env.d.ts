@@ -3,7 +3,10 @@
 declare namespace Cloudflare {
 	interface Env {
 		Chat: DurableObjectNamespace<import("./src/server").Chat>;
+		NetDiagAgent: DurableObjectNamespace<import("./src/agent/NetDiagAgent").NetDiagAgent>;
 		AI: Ai;
+		PROBE_WORKFLOW: Workflow;
+		NETLENS_TIMEOUT_MS: string;
 	}
 }
 interface Env extends Cloudflare.Env {}
